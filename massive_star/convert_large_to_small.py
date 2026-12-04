@@ -16,15 +16,12 @@ implemented_networks = {
                        "cr46", "cr48", "cr50", "cr52", 
                        "mn49", "mn51", "mn53",
                        "fe50", "fe52", "fe54", "fe56", 
-                       "co53", "co55", "co57", "ni56", "ni58", "cu59", "zn60"],
-    "network16": ["n", "h1", "he4", "c12", "o16", "ne20", "mg24", "si28",
-                "s32", "ar36", "ca40", "ti44", "cr48", "cr56", "mn56", 
-                "fe52", "fe54", "fe56", "co56", "ni56"]
+                       "co53", "co55", "co57", "ni56", "ni58", "cu59", "zn60"]
 }
 # both typically include p_nse. We'll deal with that split by later setting 'p' to 0
 
 
-def main(file_name, new_file_name, network):
+def main(file_name, new_file_name, network, nuclei):
 
     # READ MESA FILE
     # this code adapted from py_mesa_reader. 
@@ -57,7 +54,7 @@ def main(file_name, new_file_name, network):
     large_network = bulk_names[start:end+1]
 
 
-    small_network = implemented_networks[network]
+    small_network = nuclei
 
     network_col_names = []
     network_col_bulk = []
@@ -101,13 +98,32 @@ def main(file_name, new_file_name, network):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Bin a large network into a smaller network specified by user. Input and output files use the MESA file format.")
-    parser.add_argument('network', choices=implemented_networks.keys(), help="The name of the smaller network to bin into.")
+    parser.add_argument('network', help="The name of the smaller network to bin into.")
     parser.add_argument('file_name')
     parser.add_argument('new_file_name', nargs='?')
+    parser.add_argument('-f', '--implemented_networks_file', nargs='?')
     args = parser.parse_args()
+
     if args.new_file_name is None:
         file_stem, file_ending = args.file_name.rsplit('.',1)
         new_file_name = f"{file_stem}.{args.network}.{file_ending}"
     else:
         new_file_name = args.new_file_name
-    main(args.file_name, new_file_name, args.network)
+
+    if args.network in implemented_networks:
+        nuclei = implemented_networks[args.network]
+    elif args.implemented_networks_file is not None:
+        found_nuclei = False
+        with open(args.implemented_networks_file, "r") as f:
+            for line in f:
+                if "=" in line:
+                    line_network, line_nuclei = line.split("=")
+                    if line_network.strip() == args.network:
+                        nuclei = eval(line_nuclei)
+                        found_nuclei = True
+        if not found_nuclei:
+            raise NotImplementedError(f'Network {args.network} neither found in file nor implemented in script.')
+    else:
+        raise NotImplementedError(f'Network {args.network} not implemented in script.')
+
+    main(args.file_name, new_file_name, args.network, nuclei)
