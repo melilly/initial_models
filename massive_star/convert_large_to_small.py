@@ -21,7 +21,7 @@ implemented_networks = {
 # both typically include p_nse. We'll deal with that split by later setting 'p' to 0
 
 
-def main(file_name, new_file_name, network):
+def main(file_name, new_file_name, network_name, nuclei):
 
     # READ MESA FILE
     # this code adapted from py_mesa_reader. 
@@ -46,7 +46,7 @@ def main(file_name, new_file_name, network):
         print("The given start or end species is not listed in the MESA file.")
         raise e
 
-    small_network = implemented_networks[network]
+    small_network = nuclei
 
     network_col_names = []
     network_col_bulk = []
@@ -85,18 +85,37 @@ def main(file_name, new_file_name, network):
         f.write('\n')
 
 
-    print(f'Binned network (size={end-start+1}) into network {network} and saved file in {new_file_name}.')
+    print(f'Binned network (size={end-start+1}) into network {network_name} and saved file in {new_file_name}.')
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Bin a large network into a smaller network specified by user. Input and output files use the MESA file format.")
-    parser.add_argument('network', choices=implemented_networks.keys(), help="The name of the smaller network to bin into.")
+    parser.add_argument('network', help="The name of the smaller network to bin into.")
     parser.add_argument('file_name')
     parser.add_argument('new_file_name', nargs='?')
+    parser.add_argument('-n', '--nuclei_list_file', help="Optional file containing nuclei information for the smaller network.")
     args = parser.parse_args()
+
     if args.new_file_name is None:
         file_stem, file_ending = args.file_name.rsplit('.',1)
         new_file_name = f"{file_stem}.{args.network}.{file_ending}"
     else:
         new_file_name = args.new_file_name
-    main(args.file_name, new_file_name, args.network)
+
+    nuclei = None
+    if args.network in implemented_networks:
+        nuclei = implemented_networks[args.network]
+    if args.nuclei_list_file is not None:
+        with open(args.nuclei_list_file, "r") as f:
+            for line in f:
+                if line.startswith(f"{args.network} = "):
+                    nuclei = eval(line.split('=')[1])
+                    assert isinstance(nuclei, list)
+                    break
+    if nuclei is None:
+        if args.nuclei_list_file is None:
+            raise Exception(f"Nuclei list for {args.network} not found in implemented networks.")
+        else:
+            raise Exception(f"Nuclei list for {args.network} not found in implemented networks or file {args.nuclei_list_file}.")
+
+    main(args.file_name, new_file_name, args.network, nuclei)
